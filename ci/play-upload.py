@@ -8,7 +8,7 @@ edit per app, so two uploads at once would cancel each other.
   play-upload.py --package com.jpps.vpn --track internal --name 26.12.07.2308 --notes "..." \
       --bundle app.aab [--mapping mapping.txt] [--wear-bundle wear.aab] [--listing play/listing] [--dry-run]
 
-Credentials: PLAY_SERVICE_ACCOUNT_JSON is the path of the service account's JSON key (a GitLab file
+Credentials: PLAY_SERVICE_ACCOUNT_JSON is the path of the service account's JSON key (a GitLab project file
 variable). The account (claude-play) may release to testing tracks and edit store listings; it can't
 publish to production.
 
