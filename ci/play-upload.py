@@ -12,8 +12,8 @@ Credentials: PLAY_SERVICE_ACCOUNT_JSON is the path of the service account's JSON
 variable). The account (claude-play) may release to testing tracks and edit store listings; it can't
 publish to production.
 
-Listing folder (optional): <dir>/<language>/title.txt, short.txt, full.txt, icon.png, feature.png and
-phone-1.png ... Only what differs from Play is sent, so an unchanged listing never goes back to review.
+Listing folder (optional): <dir>/<language>/title.txt, short.txt, full.txt, icon.png, feature.png,
+phone-1.png ... and wear-1.png ... (Wear OS, square) Only what differs from Play is sent, so an unchanged listing never goes back to review.
 """
 import argparse, base64, glob, hashlib, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
@@ -82,7 +82,7 @@ def sync_listing(p, root):
             body = {"language": lang, **{k: (v if v is not None else have.get(k, "")) for k, v in want.items()}}
             p.call("PUT", p.edit(f"/listings/{lang}"), json.dumps(body).encode())
             print(f"listing {lang}: text updated")
-        for kind, pattern in (("icon", "icon.png"), ("featureGraphic", "feature.png"), ("phoneScreenshots", "phone-*.png")):
+        for kind, pattern in (("icon", "icon.png"), ("featureGraphic", "feature.png"), ("phoneScreenshots", "phone-*.png"), ("wearScreenshots", "wear-*.png")):
             files = sorted(glob.glob(os.path.join(d, pattern)))
             if not files:
                 continue
