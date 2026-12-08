@@ -1,0 +1,8 @@
+RustProxy can limit a site to your own networks, such as home or the office. That locks your phone out too, the moment it's on cellular or hotel Wi-Fi. Mobile Pass lets your phone back in, without opening the site to everyone.
+
+• Sign in with any of your RustProxy sites and a Mobile Pass login.
+• Flip the switch on, and RustProxy lets this phone's current connection through.
+• It keeps up as you move: it checks in every few minutes and right after your phone changes networks.
+• Flip it off and your phone's access ends.
+
+Mobile Pass needs RustProxy with Mobile passes turned on. RustProxy is open source; see gitlab.jpps.us/jpps/rust-proxy.
