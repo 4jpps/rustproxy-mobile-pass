@@ -13,9 +13,6 @@ const tick = Duration(seconds: 10);
 /// often than every 20 s and never less often than every 4 minutes.
 const minCheckEvery = Duration(seconds: 20);
 const maxCheckEvery = Duration(minutes: 4);
-/// How long to back off after RustProxy says "too many attempts" (429) without a Retry-After. Matches the
-/// proxy's 15-minute lockout, so retrying sooner would only keep the lockout alive.
-const lockoutBackoff = Duration(minutes: 15);
 
 /// The check-in interval for a pass that lasts [expiresIn] seconds.
 Duration checkEveryFor(int expiresIn) {
@@ -114,9 +111,9 @@ class PassLoop {
         at: DateTime.now(),
       ));
       return;
-    } else if (r.retryAfter != null || r.error?.startsWith('Too many') == true) {
+    } else if (r.retryAfter != null) {
       // Rate limited: wait out the lockout instead of retrying every tick.
-      final wait = r.retryAfter ?? lockoutBackoff;
+      final wait = r.retryAfter!;
       _backoffUntil = DateTime.now().add(wait);
       _lastOk = null;
       onStatus(PassStatus(ok: false, error: '${r.error ?? 'Rate limited.'} Waiting ${wait.inMinutes < 1 ? '${wait.inSeconds} seconds' : '${wait.inMinutes} minutes'} before the next try.', at: DateTime.now()));

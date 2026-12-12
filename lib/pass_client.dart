@@ -72,7 +72,7 @@ class CheckIn {
   final String? error;
   /// True when trying again later can help (no network, server busy).
   final bool retry;
-  /// How long the server asked us to wait (Retry-After header, 429 only); null when it didn't say.
+  /// Set on 429 only: the server's Retry-After, else the proxy's 15-minute lockout.
   final Duration? retryAfter;
 
   const CheckIn({required this.ok, this.ip, this.expiresIn = 0, this.error, this.retry = false, this.retryAfter});
@@ -109,7 +109,7 @@ Future<CheckIn> _send(String method, PassConfig cfg) async {
           ok: false,
           error: 'Too many wrong passwords from this network. Try again in 15 minutes.',
           retry: true,
-          retryAfter: secs != null && secs > 0 ? Duration(seconds: secs) : null,
+          retryAfter: Duration(seconds: secs != null && secs > 0 ? secs : 15 * 60),
         );
       default:
         return CheckIn(ok: false, error: 'RustProxy answered ${resp.statusCode}.', retry: true);
