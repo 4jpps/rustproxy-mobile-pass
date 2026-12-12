@@ -11,13 +11,18 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'pass_client.dart';
 import 'pass_loop.dart';
 
+/// Only Android gets a real background service; other platforms use an in-app timer.
 bool get usesForegroundService => !kIsWeb && Platform.isAndroid;
 
+/// Entry point the Android foreground service starts in its own isolate. The pragma keeps the tree
+/// shaker from removing it, since it is only called from native code.
 @pragma('vm:entry-point')
 void startPassTask() {
   FlutterForegroundTask.setTaskHandler(_PassTaskHandler());
 }
 
+/// Runs inside the foreground service: owns a [PassLoop], mirrors its status into the notification and
+/// forwards it to the app if the app is open.
 class _PassTaskHandler extends TaskHandler {
   late final PassLoop _loop = PassLoop(_report);
 
@@ -40,6 +45,7 @@ class _PassTaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
 }
 
+/// Starts and stops the check-in loop on the current platform and relays its status to the UI.
 class PassService {
   final void Function(PassStatus) onStatus;
   Timer? _timer;
@@ -47,6 +53,8 @@ class PassService {
 
   PassService(this.onStatus);
 
+  /// Call once at startup. Configures the Android foreground service (notification channel, restart after
+  /// reboot or app update, wake/Wi-Fi locks); does nothing on other platforms.
   static void init() {
     if (!usesForegroundService) return;
     FlutterForegroundTask.initCommunicationPort();
@@ -83,6 +91,9 @@ class PassService {
     if (usesForegroundService) FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
   }
 
+  /// Turns the pass on. Returns null on success or a message to show if the service could not start.
+  /// On Android this asks for notification permission and for exemption from battery optimisation, which
+  /// keeps check-ins running while the phone is idle.
   Future<String?> start() async {
     if (usesForegroundService) {
       final perm = await FlutterForegroundTask.checkNotificationPermission();
@@ -93,7 +104,7 @@ class PassService {
         await FlutterForegroundTask.requestIgnoreBatteryOptimization();
       }
       final r = await FlutterForegroundTask.startService(
-        serviceId: 4711,
+        serviceId: 4711, // id of the foreground service's notification
         notificationTitle: 'Mobile pass on',
         notificationText: 'Checking in…',
         callback: startPassTask,
