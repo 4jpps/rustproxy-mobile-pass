@@ -1,3 +1,4 @@
+// App entry point and UI: a home page with the on/off switch and status, and a sign-in page.
 // RustProxy Mobile Pass: while switched on, keeps this phone's *current* IP inside the RustProxy IP
 // allow lists that accept its login, so sites locked to home or the office work from cellular.
 
@@ -19,6 +20,7 @@ void main() {
   runApp(const MobilePassApp());
 }
 
+/// Root widget: dark theme, with the home page wrapped in the foreground-task widget from flutter_foreground_task.
 class MobilePassApp extends StatelessWidget {
   const MobilePassApp({super.key});
 
@@ -34,6 +36,7 @@ class MobilePassApp extends StatelessWidget {
   }
 }
 
+/// Main screen: shows the switch and last check-in result, or a welcome screen until the phone is signed in.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -60,6 +63,7 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// Reads saved state at startup and decides whether the pass is already on.
   Future<void> _load() async {
     final cfg = await PassConfig.load();
     var on = await _service.running;
@@ -78,6 +82,8 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() => _status = s);
   }
 
+  /// Handles the switch. Turning on starts the service and remembers the choice; turning off also signs
+  /// the phone out so RustProxy drops its IP right away.
   Future<void> _toggle(bool want) async {
     setState(() => _busy = true);
     if (want) {
@@ -102,6 +108,7 @@ class _HomePageState extends State<HomePage> {
     setState(() => _busy = false);
   }
 
+  /// Opens the sign-in page. The pass is switched off first so the new login takes effect cleanly.
   Future<void> _openSetup() async {
     if (_on) await _toggle(false);
     if (!mounted) return;
@@ -235,6 +242,7 @@ class _HomePageState extends State<HomePage> {
       );
 }
 
+/// Sign-in form: server, username, password and a name for this phone. Saves only after a test check-in succeeds.
 class SetupPage extends StatefulWidget {
   final PassConfig? initial;
   const SetupPage({super.key, this.initial});

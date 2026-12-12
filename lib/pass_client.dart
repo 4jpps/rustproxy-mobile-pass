@@ -17,10 +17,12 @@ class PassConfig {
   final String password;
   final String device;
 
+  /// [server] is whatever the user typed (host or URL); [device] is the name shown on RustProxy's Mobile passes page.
   const PassConfig({required this.server, required this.username, required this.password, required this.device});
 
   static const _storage = FlutterSecureStorage();
 
+  /// Reads the saved login, or returns null if the server, username or password is missing.
   static Future<PassConfig?> load() async {
     final v = await _storage.readAll();
     final server = v['server'], username = v['username'], password = v['password'];
@@ -28,6 +30,7 @@ class PassConfig {
     return PassConfig(server: server, username: username, password: password, device: v['device'] ?? 'phone');
   }
 
+  /// Writes the login to secure storage.
   Future<void> save() async {
     await _storage.write(key: 'server', value: server);
     await _storage.write(key: 'username', value: username);
@@ -35,6 +38,7 @@ class PassConfig {
     await _storage.write(key: 'device', value: device);
   }
 
+  /// Removes everything the app stored, including the on/off switch.
   static Future<void> forget() => _storage.deleteAll();
 
   /// Whether the switch was left on (so the pass resumes after a restart of the app or phone).
@@ -46,6 +50,9 @@ class PassConfig {
   Uri get endpoint => passUri(server);
 }
 
+/// Turns what the user typed into the HTTPS check-in URL. Throws [FormatException] (with a message fit to
+/// show the user) for plain http or an address with no host. Any path or query is dropped; a non-default
+/// port is kept.
 Uri passUri(String server) {
   var s = server.trim();
   if (!s.contains('://')) s = 'https://$s';
@@ -69,10 +76,14 @@ class CheckIn {
   const CheckIn({required this.ok, this.ip, this.expiresIn = 0, this.error, this.retry = false});
 }
 
+/// Signs this phone in: RustProxy lets in the IP the request came from until the pass expires.
 Future<CheckIn> checkIn(PassConfig cfg) => _send('POST', cfg);
 
+/// Signs this phone out so its pass ends immediately.
 Future<CheckIn> signOut(PassConfig cfg) => _send('DELETE', cfg);
 
+/// Sends the login as JSON and maps RustProxy's status code to a [CheckIn]. Never throws: every failure
+/// comes back as a [CheckIn] with an error message. The 20 s timeout keeps a dead network from stalling the loop.
 Future<CheckIn> _send(String method, PassConfig cfg) async {
   try {
     final req = http.Request(method, cfg.endpoint)

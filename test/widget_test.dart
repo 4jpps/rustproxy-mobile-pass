@@ -1,3 +1,4 @@
+// Unit tests for the server-address parsing and the check-in interval maths (no UI or network involved).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rustproxy_mobile_pass/pass_client.dart';
 import 'package:rustproxy_mobile_pass/pass_loop.dart';

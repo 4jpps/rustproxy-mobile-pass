@@ -23,14 +23,17 @@ Duration checkEveryFor(int expiresIn) {
   return third;
 }
 
+/// The outcome of one check-in, passed to the UI (and, on Android, from the background service to the app).
 class PassStatus {
   final bool ok;
   final String? ip;
   final String? error;
   final DateTime at;
 
+  /// [ip] is the address RustProxy saw; [error] is a user-facing message when [ok] is false.
   const PassStatus({required this.ok, this.ip, this.error, required this.at});
 
+  /// Plain-map form, because the background service can only send simple data to the app.
   Map<String, Object?> toMap() => {'ok': ok, 'ip': ip, 'error': error, 'at': at.millisecondsSinceEpoch};
 
   static PassStatus fromMap(Map m) => PassStatus(
@@ -41,17 +44,21 @@ class PassStatus {
       );
 }
 
+/// Drives the check-ins: call [start] once, then [poll] every [tick]. Reports every result via [onStatus].
 class PassLoop {
   final void Function(PassStatus) onStatus;
   PassConfig? _cfg;
+  // When the last successful check-in happened; null forces a check-in on the next poll.
   DateTime? _lastOk;
   Duration _checkEvery = maxCheckEvery;
   /// Seconds the last granted pass lasts, for "ends within" messages.
   int lastExpiresIn = 0;
+  // Snapshot of the phone's addresses from the previous poll, to notice network changes.
   String? _network;
 
   PassLoop(this.onStatus);
 
+  /// Loads the saved login, records the current network, and checks in immediately.
   Future<void> start() async {
     _cfg = await PassConfig.load();
     _network = await networkFingerprint();
@@ -67,6 +74,7 @@ class PassLoop {
     if (changed || due) await _checkIn();
   }
 
+  /// Sends one check-in and updates the schedule from the result. Reports "Not set up." if no login is saved.
   Future<void> _checkIn() async {
     final cfg = _cfg ?? await PassConfig.load();
     _cfg = cfg;

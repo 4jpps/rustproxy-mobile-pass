@@ -22,10 +22,12 @@ UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/app
 
 
 def b64(b):
+    """URL-safe base64 without padding, as JWTs require."""
     return base64.urlsafe_b64encode(b).rstrip(b"=")
 
 
 def token(key_path):
+    """Exchange the service account key for a short-lived OAuth access token (signed-JWT flow; signs with the openssl CLI)."""
     k = json.load(open(key_path))
     now = int(time.time())
     head = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
@@ -45,10 +47,12 @@ def token(key_path):
 
 
 class Play:
+    """Thin client for one app's Play edit. `id` (the open edit) is set by main() before any edit call."""
     def __init__(self, tok, package):
         self.tok, self.pkg = tok, package
 
     def call(self, method, url, data=None, ctype="application/json", ok404=False):
+        """One API request; returns decoded JSON. Exits the script on HTTP errors, except a 404 returns None when ok404."""
         r = urllib.request.Request(url, data=data, method=method,
                                    headers={"Authorization": "Bearer " + self.tok, "Content-Type": ctype})
         try:
@@ -67,12 +71,15 @@ class Play:
         return f"{UPLOAD}/{self.pkg}/edits/{self.id}{path}?uploadType=media"
 
     def bundle(self, f):
+        """Upload an .aab into the open edit and return its versionCode."""
         vc = self.call("POST", self.up("/bundles"), open(f, "rb").read(), "application/octet-stream")["versionCode"]
         print(f"uploaded {os.path.basename(f)}: versionCode {vc}")
         return vc
 
 
 def sync_listing(p, root):
+    """Push store-listing text and images from the repo folder, one language per sub-folder.
+    Compares against what Play has first (text equality, image SHA-256) and only sends differences."""
     for d in sorted(glob.glob(os.path.join(root, "*"))):
         lang = os.path.basename(d)
         read = lambda n: open(os.path.join(d, n)).read().strip() if os.path.exists(os.path.join(d, n)) else None
@@ -111,6 +118,7 @@ def changelog_notes(text, version):
 
 
 def main():
+    """Open an edit, upload bundles, set the track's release, sync the listing, then commit (or discard with --dry-run)."""
     a = argparse.ArgumentParser()
     a.add_argument("--package", required=True)
     a.add_argument("--track", default="internal")
@@ -149,6 +157,7 @@ def main():
             print(f"No {wt} track: add Wear OS as a form factor in Play Console to ship the watch app. Skipped it.")
     if o.listing:
         sync_listing(p, o.listing)
+    # Nothing is live until the edit is committed; a dry run deletes it instead.
     if o.dry_run:
         p.call("DELETE", p.edit())
         print("dry run: edit discarded")
