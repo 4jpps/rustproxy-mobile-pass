@@ -13,6 +13,9 @@ const tick = Duration(seconds: 10);
 /// often than every 20 s and never less often than every 4 minutes.
 const minCheckEvery = Duration(seconds: 20);
 const maxCheckEvery = Duration(minutes: 4);
+/// How long to back off after RustProxy says "too many attempts" (429) without a Retry-After. Matches the
+/// proxy's 15-minute lockout, so retrying sooner would only keep the lockout alive.
+const lockoutBackoff = Duration(minutes: 15);
 
 /// The check-in interval for a pass that lasts [expiresIn] seconds.
 Duration checkEveryFor(int expiresIn) {
@@ -55,11 +58,18 @@ class PassLoop {
   int lastExpiresIn = 0;
   // Snapshot of the phone's addresses from the previous poll, to notice network changes.
   String? _network;
+  // Set after a check-in that retrying cannot fix (wrong password): no automatic check-ins until the
+  // loop is started again (switch off and on, or new settings).
+  bool _halted = false;
+  // After a 429, no check-in before this time (unless the network changes, which also changes the IP).
+  DateTime? _backoffUntil;
 
   PassLoop(this.onStatus);
 
   /// Loads the saved login, records the current network, and checks in immediately.
   Future<void> start() async {
+    _halted = false;
+    _backoffUntil = null;
     _cfg = await PassConfig.load();
     _network = await networkFingerprint();
     await _checkIn();
@@ -70,6 +80,12 @@ class PassLoop {
     final net = await networkFingerprint();
     final changed = net != _network;
     _network = net;
+    if (_halted) return;
+    final backoff = _backoffUntil;
+    if (backoff != null) {
+      if (!changed && DateTime.now().isBefore(backoff)) return;
+      _backoffUntil = null;
+    }
     final due = _lastOk == null || DateTime.now().difference(_lastOk!) >= _checkEvery;
     if (changed || due) await _checkIn();
   }
@@ -87,6 +103,24 @@ class PassLoop {
       _lastOk = DateTime.now();
       _checkEvery = checkEveryFor(r.expiresIn);
       lastExpiresIn = r.expiresIn;
+      _backoffUntil = null;
+    } else if (!r.retry) {
+      // Retrying can't help (wrong password, passes turned off): stop hitting the server, which would
+      // only keep the proxy's lockout going.
+      _halted = true;
+      onStatus(PassStatus(
+        ok: false,
+        error: '${r.error ?? 'Check-in failed.'} Not retrying: open Settings to fix it, or switch off and on to try again.',
+        at: DateTime.now(),
+      ));
+      return;
+    } else if (r.retryAfter != null || r.error?.startsWith('Too many') == true) {
+      // Rate limited: wait out the lockout instead of retrying every tick.
+      final wait = r.retryAfter ?? lockoutBackoff;
+      _backoffUntil = DateTime.now().add(wait);
+      _lastOk = null;
+      onStatus(PassStatus(ok: false, error: '${r.error ?? 'Rate limited.'} Waiting ${wait.inMinutes < 1 ? '${wait.inSeconds} seconds' : '${wait.inMinutes} minutes'} before the next try.', at: DateTime.now()));
+      return;
     } else {
       // A failed check-in (no network, server busy) is retried at the next tick, not after a full
       // interval, so the pass isn't left to run out.
