@@ -4,6 +4,15 @@ What changed, newest first. Started 2026-11-22 from the git history; each change
 
 ## [Unreleased]
 
+## [26.12.12.1810] - 2026-12-12
+
+### Fixed
+- A wrong saved password no longer keeps retrying every 10 seconds (which kept RustProxy's 15-minute lockout going). The app stops and says to fix it in Settings, or switch off and on to try again.
+- When RustProxy rate-limits the phone, the app waits out the lockout (its Retry-After, else 15 minutes) before trying again; a network change still checks in straight away.
+
+### Changed
+- Code comments filled in.
+
 ## [26.12.07.2308] - 2026-12-07
 
 - Date versions (YY.MM.DD.hhmm), like the other JPPS apps; this build was the first on Google Play (internal testing).
