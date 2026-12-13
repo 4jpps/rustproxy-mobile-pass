@@ -72,8 +72,10 @@ class CheckIn {
   final String? error;
   /// True when trying again later can help (no network, server busy).
   final bool retry;
+  /// Set on 429 only: the server's Retry-After, else the proxy's 15-minute lockout.
+  final Duration? retryAfter;
 
-  const CheckIn({required this.ok, this.ip, this.expiresIn = 0, this.error, this.retry = false});
+  const CheckIn({required this.ok, this.ip, this.expiresIn = 0, this.error, this.retry = false, this.retryAfter});
 }
 
 /// Signs this phone in: RustProxy lets in the IP the request came from until the pass expires.
@@ -102,7 +104,13 @@ Future<CheckIn> _send(String method, PassConfig cfg) async {
       case 404:
         return const CheckIn(ok: false, error: 'Mobile passes are turned off on this RustProxy (or this is not a RustProxy site).');
       case 429:
-        return const CheckIn(ok: false, error: 'Too many wrong passwords from this network. Try again in 15 minutes.', retry: true);
+        final secs = int.tryParse(resp.headers['retry-after'] ?? '');
+        return CheckIn(
+          ok: false,
+          error: 'Too many wrong passwords from this network. Try again in 15 minutes.',
+          retry: true,
+          retryAfter: Duration(seconds: secs != null && secs > 0 ? secs : 15 * 60),
+        );
       default:
         return CheckIn(ok: false, error: 'RustProxy answered ${resp.statusCode}.', retry: true);
     }
